@@ -1,0 +1,44 @@
+name: Publish LetiNexus Connect 0.3.2
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-connect-032.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch and verify official Windows build
+        env:
+          PACKAGE_URL: "https://sdmntprdenmarkeast.oaiusercontent.com/files/00000000-e38c-8210-adf8-20cb17e1e305/raw?se=2026-11-30T21%3A37%3A42Z&sp=r&sv=2026-06-06&sr=b&scid=34ebff15-d3e1-58a6-a4f6-e7cb84da5bbe&skoid=061609b8-1cdb-4a5b-9e68-c7ab9a523a8f&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-11-30T05%3A19%3A01Z&ske=2026-12-01T05%3A19%3A01Z&sks=b&skv=2026-06-06&sig=148uCsMV3P9xP2HbmTbk7AAeUikr9EbRDAQ6UBHD2ic%3D"
+        run: |
+          set -euo pipefail
+          curl --retry 4 --retry-delay 2 --fail --location --silent --show-error --output connect.zip "$PACKAGE_URL"
+          unzip -j connect.zip LetiNexusConnect.exe SHA256.txt
+          echo "a1428ec85b6f997b84f23ae491ed0aabb6d653e8a592736d07ebf0e27149f553  LetiNexusConnect.exe" | sha256sum --check
+          test "$(stat -c %s LetiNexusConnect.exe)" -eq 18622937
+      - name: Publish new public alpha release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cat > RELEASE_NOTES.txt <<'END'
+          Approved: yes
+          SHA-256: a1428ec85b6f997b84f23ae491ed0aabb6d653e8a592736d07ebf0e27149f553
+          Build: 59c40b38940fc167345a45eba1193afaa7f79527
+
+          LetiNexus Connect 0.3.2 — Windows 64-bit, portable, unsigned alpha.
+          A successful transmission of an old WoW snapshot is no longer mislabelled 'up to date'.
+          Amber: receipt confirmed but the saved game capture is older than two hours.
+          Green: locally available exports confirmed and latest game snapshot recent.
+          For new WoW data, use /lnsync auto on then /reload in the game and Synchroniser maintenant in Connect.
+          The website header now gives both latest game capture time and latest Connect transfer time.
+          Windows tests passed; the user's actual WoW save files are not accessible to CI.
+          END
+          gh release create v0.3.2 LetiNexusConnect.exe SHA256.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "LetiNexus Connect 0.3.2 — Windows" \
+            --notes-file RELEASE_NOTES.txt \
+            --prerelease
